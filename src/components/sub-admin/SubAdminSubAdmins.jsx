@@ -23,11 +23,21 @@ import {
   X,
   Check,
   Shield,
+  MoreVertical,
+  UserPlus,
+  Lock,
+  Eye,
+  EyeOff,
+  Activity,
+  LayoutGrid,
+  BarChart3,
+  Edit,
 } from 'lucide-react';
 import { subAdminAPI } from '../../services/api';
 import { hasPermission, PERMISSIONS } from '../../constants/permissions';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import ModulePermissionsGrid from '../shared/ModulePermissionsGrid';
 
 const PERMISSION_LABEL_MAP = {
   [PERMISSIONS.DASHBOARD_VIEW]: 'Dashboard',
@@ -81,6 +91,7 @@ const SubAdminSubAdmins = () => {
   const [isFetching, setIsFetching] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingAdmin, setEditingAdmin] = useState(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Filters & pagination
   const [searchInput, setSearchInput] = useState('');
@@ -92,8 +103,10 @@ const SubAdminSubAdmins = () => {
   const [paginationInfo, setPaginationInfo] = useState({});
   const [summary, setSummary] = useState(null);
 
-  // Floating permissions popover
+  // Floating permissions & action popovers
   const [openPermissionsMenu, setOpenPermissionsMenu] = useState(null);
+  const [openActionMenu, setOpenActionMenu] = useState(null);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
   const searchInputRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -109,12 +122,12 @@ const SubAdminSubAdmins = () => {
   const assignablePermissions = useMemo(
     () =>
       [
-        { key: PERMISSIONS.DASHBOARD_VIEW, label: 'Dashboard' },
-        { key: PERMISSIONS.LEADS_VIEW, label: 'Leads (View)' },
-        { key: PERMISSIONS.LEADS_EDIT, label: 'Leads (Edit)' },
-        { key: PERMISSIONS.ANALYTICS_VIEW, label: 'Analytics' },
-        { key: PERMISSIONS.PROFILE_VIEW, label: 'Profile (View)' },
-        { key: PERMISSIONS.PROFILE_EDIT, label: 'Profile (Edit)' },
+        { key: PERMISSIONS.DASHBOARD_VIEW, label: 'Dashboard', Icon: LayoutGrid },
+        { key: PERMISSIONS.LEADS_VIEW, label: 'Leads (View)', Icon: Users },
+        { key: PERMISSIONS.LEADS_EDIT, label: 'Leads (Edit)', Icon: Pencil },
+        { key: PERMISSIONS.ANALYTICS_VIEW, label: 'Analytics', Icon: BarChart3 },
+        { key: PERMISSIONS.PROFILE_VIEW, label: 'Profile (View)', Icon: User },
+        { key: PERMISSIONS.PROFILE_EDIT, label: 'Profile (Edit)', Icon: Edit },
       ].filter((p) => hasPermission(user, p.key)),
     [user]
   );
@@ -123,8 +136,10 @@ const SubAdminSubAdmins = () => {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors },
   } = useForm();
+  const selectedPermissions = watch('permissions') || [];
 
   const fetchItems = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -170,19 +185,28 @@ const SubAdminSubAdmins = () => {
     fetchItems();
   }, [fetchItems]);
 
-  // Keep permissions popover anchored on outer scroll; allow inner scroll without closing
+  // Keep popovers anchored on outer scroll; allow inner scroll without closing
   useEffect(() => {
-    if (!openPermissionsMenu) return undefined;
+    if (!openPermissionsMenu && !openActionMenu) return undefined;
 
     const handleInteraction = (e) => {
       if (e.type === 'keydown') {
-        if (e.key === 'Escape') setOpenPermissionsMenu(null);
+        if (e.key === 'Escape') {
+          setOpenPermissionsMenu(null);
+          setOpenActionMenu(null);
+        }
         return;
       }
 
       if (e.type === 'mousedown') {
-        if (e.target.closest('[data-subadmin-permissions-popover="true"]')) return;
+        if (
+          e.target.closest('[data-subadmin-permissions-popover="true"]') ||
+          e.target.closest('[data-subadmin-action-popover="true"]')
+        ) {
+          return;
+        }
         setOpenPermissionsMenu(null);
+        setOpenActionMenu(null);
         return;
       }
 
@@ -193,24 +217,48 @@ const SubAdminSubAdmins = () => {
         ) {
           return;
         }
-        const el = openPermissionsMenu.triggerEl;
-        if (!el || !document.contains(el)) {
-          setOpenPermissionsMenu(null);
-          return;
+
+        if (openPermissionsMenu) {
+          const el = openPermissionsMenu.triggerEl;
+          if (!el || !document.contains(el)) {
+            setOpenPermissionsMenu(null);
+          } else {
+            const rect = el.getBoundingClientRect();
+            const menuHeight = 320;
+            const openUp = window.innerHeight - rect.bottom < menuHeight + 16;
+            setOpenPermissionsMenu((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    top: openUp ? rect.top - 6 : rect.bottom + 6,
+                    left: Math.min(rect.left, Math.max(window.innerWidth - 268, 12)),
+                    openUp,
+                  }
+                : null
+            );
+          }
         }
-        const rect = el.getBoundingClientRect();
-        const menuHeight = 320;
-        const openUp = window.innerHeight - rect.bottom < menuHeight + 16;
-        setOpenPermissionsMenu((prev) =>
-          prev
-            ? {
-                ...prev,
-                top: openUp ? rect.top - 6 : rect.bottom + 6,
-                left: Math.min(rect.left, Math.max(window.innerWidth - 268, 12)),
-                openUp,
-              }
-            : null
-        );
+
+        if (openActionMenu) {
+          const el = openActionMenu.triggerEl;
+          if (!el || !document.contains(el)) {
+            setOpenActionMenu(null);
+          } else {
+            const rect = el.getBoundingClientRect();
+            const menuHeight = 200;
+            const openUp = window.innerHeight - rect.bottom < menuHeight + 16;
+            setOpenActionMenu((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    top: openUp ? rect.top - 6 : rect.bottom + 6,
+                    right: Math.max(window.innerWidth - rect.right, 12),
+                    openUp,
+                  }
+                : null
+            );
+          }
+        }
       }
     };
 
@@ -225,10 +273,11 @@ const SubAdminSubAdmins = () => {
       window.removeEventListener('scroll', handleInteraction, true);
       window.removeEventListener('resize', handleInteraction);
     };
-  }, [openPermissionsMenu]);
+  }, [openPermissionsMenu, openActionMenu]);
 
   const handleOpenPermissionsMenu = (e, admin) => {
     const adminId = getId(admin);
+    setOpenActionMenu(null);
     if (openPermissionsMenu && openPermissionsMenu.id === adminId) {
       setOpenPermissionsMenu(null);
       return;
@@ -247,14 +296,53 @@ const SubAdminSubAdmins = () => {
     });
   };
 
+  const handleOpenActionMenu = (e, admin) => {
+    const adminId = getId(admin);
+    setOpenPermissionsMenu(null);
+    if (openActionMenu && openActionMenu.id === adminId) {
+      setOpenActionMenu(null);
+      return;
+    }
+    const triggerEl = e.currentTarget;
+    const rect = triggerEl.getBoundingClientRect();
+    const menuHeight = 200;
+    const openUp = window.innerHeight - rect.bottom < menuHeight + 16;
+    setOpenActionMenu({
+      id: adminId,
+      admin,
+      triggerEl,
+      top: openUp ? rect.top - 6 : rect.bottom + 6,
+      right: Math.max(window.innerWidth - rect.right, 12),
+      openUp,
+    });
+  };
+
+  const handleUpdateStatus = async (admin, nextStatus) => {
+    const adminId = getId(admin);
+    if (!adminId) return;
+    try {
+      setUpdatingStatusId(adminId);
+      await subAdminAPI.updateSubAdmin(adminId, { status: nextStatus });
+      toast.success(`User status updated to ${nextStatus}`);
+      fetchItems();
+    } catch (error) {
+      const message = error.response?.data?.message || 'Failed to update status';
+      toast.error(message);
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  };
+
   const openCreateModal = () => {
     setEditingAdmin(null);
+    setShowPassword(false);
     reset({
       name: '',
       email: '',
       password: '',
       companyName: '',
       phone: '',
+      status: 'approved',
       permissions: assignablePermissions.map((p) => p.key),
     });
     setShowModal(true);
@@ -262,6 +350,7 @@ const SubAdminSubAdmins = () => {
 
   const handleEdit = (admin) => {
     setEditingAdmin(admin);
+    setShowPassword(false);
     const perms = Array.isArray(admin.permissions) ? admin.permissions : [];
     reset({
       name: admin.name || '',
@@ -269,6 +358,7 @@ const SubAdminSubAdmins = () => {
       companyName: admin.companyName || '',
       phone: admin.phone || '',
       password: '',
+      status: admin.status || 'approved',
       permissions: perms.length > 0 ? perms : assignablePermissions.map((p) => p.key),
     });
     setShowModal(true);
@@ -294,6 +384,7 @@ const SubAdminSubAdmins = () => {
   const closeModal = () => {
     setShowModal(false);
     setEditingAdmin(null);
+    setShowPassword(false);
   };
 
   const onSubmit = async (data) => {
@@ -312,6 +403,7 @@ const SubAdminSubAdmins = () => {
           email: data.email,
           companyName: data.companyName,
           phone: data.phone,
+          status: data.status || 'approved',
           permissions,
         };
         if (data.password && data.password.trim() !== '') {
@@ -322,6 +414,7 @@ const SubAdminSubAdmins = () => {
       } else {
         await subAdminAPI.createSubAdmin({
           ...data,
+          status: data.status || 'approved',
           permissions,
         });
         toast.success('User created successfully');
@@ -717,6 +810,16 @@ const SubAdminSubAdmins = () => {
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
+                          <button
+                            type="button"
+                            data-subadmin-action-popover="true"
+                            onClick={(e) => handleOpenActionMenu(e, admin)}
+                            className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+                            title="More actions"
+                            aria-label={`More actions for ${admin.name}`}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </button>
                         </div>
                       </td>
                     )}
@@ -833,6 +936,96 @@ const SubAdminSubAdmins = () => {
         </div>
       )}
 
+      {/* Floating Row Actions Menu */}
+      {openActionMenu && (
+        <div
+          data-subadmin-action-popover="true"
+          style={{
+            position: 'fixed',
+            top: openActionMenu.top,
+            right: openActionMenu.right,
+            transform: openActionMenu.openUp ? 'translateY(-100%)' : 'none',
+          }}
+          className="z-50 w-48 rounded-xl bg-white shadow-lg border border-gray-200 py-1.5 text-sm"
+        >
+          {openActionMenu.admin.status !== 'approved' && (
+            <button
+              type="button"
+              disabled={updatingStatusId === getId(openActionMenu.admin)}
+              onClick={() => {
+                const target = openActionMenu.admin;
+                setOpenActionMenu(null);
+                handleUpdateStatus(target, 'approved');
+              }}
+              className="w-full px-3.5 py-2 text-left text-emerald-700 hover:bg-emerald-50 flex items-center gap-2.5 disabled:opacity-50"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              Approve
+            </button>
+          )}
+
+          {openActionMenu.admin.status !== 'pending' && (
+            <button
+              type="button"
+              disabled={updatingStatusId === getId(openActionMenu.admin)}
+              onClick={() => {
+                const target = openActionMenu.admin;
+                setOpenActionMenu(null);
+                handleUpdateStatus(target, 'pending');
+              }}
+              className="w-full px-3.5 py-2 text-left text-amber-700 hover:bg-amber-50 flex items-center gap-2.5 disabled:opacity-50"
+            >
+              <Clock className="h-4 w-4" />
+              Mark Pending
+            </button>
+          )}
+
+          {openActionMenu.admin.status !== 'rejected' && (
+            <button
+              type="button"
+              disabled={updatingStatusId === getId(openActionMenu.admin)}
+              onClick={() => {
+                const target = openActionMenu.admin;
+                setOpenActionMenu(null);
+                handleUpdateStatus(target, 'rejected');
+              }}
+              className="w-full px-3.5 py-2 text-left text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 disabled:opacity-50"
+            >
+              <XCircle className="h-4 w-4" />
+              Reject
+            </button>
+          )}
+
+          <div className="my-1 border-t border-gray-100" />
+
+          <button
+            type="button"
+            onClick={() => {
+              const target = openActionMenu.admin;
+              setOpenActionMenu(null);
+              handleEdit(target);
+            }}
+            className="w-full px-3.5 py-2 text-left text-gray-700 hover:bg-gray-50 flex items-center gap-2.5"
+          >
+            <Pencil className="h-4 w-4 text-blue-600" />
+            Edit Details
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const target = openActionMenu.admin;
+              setOpenActionMenu(null);
+              handleDelete(target);
+            }}
+            className="w-full px-3.5 py-2 text-left text-rose-600 hover:bg-rose-50 flex items-center gap-2.5"
+          >
+            <Trash2 className="h-4 w-4" />
+            Delete
+          </button>
+        </div>
+      )}
+
       {/* Create/Edit User Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto">
@@ -842,41 +1035,61 @@ const SubAdminSubAdmins = () => {
               onClick={closeModal}
             ></div>
 
-            <div className="relative inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl border border-slate-200/80 transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+            <div className="relative inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl border border-slate-200/80 transform transition-all sm:my-8 sm:align-middle sm:max-w-3xl sm:w-full">
               <form onSubmit={handleSubmit(onSubmit)}>
-                <div className="bg-white px-5 pt-5 pb-4 sm:p-6">
-                  <div className="flex items-center justify-between mb-1">
-                    <h3 className="text-lg font-semibold text-gray-900">
-                      {editingAdmin ? 'Edit user' : 'Create user'}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={closeModal}
-                      className="text-gray-400 hover:text-gray-600"
-                    >
-                      <X className="h-5 w-5" />
-                    </button>
-                  </div>
-                  <p className="text-xs text-gray-500 mb-4">
-                    Users are assigned to the same landing page(s) as your account. You cannot assign other pages.
-                  </p>
-
-                  <div className="space-y-4">
+                {/* Modal Header */}
+                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
+                      <UserPlus className="h-4 w-4" />
+                    </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">Name</label>
+                      <h3 className="text-lg font-bold text-gray-900">
+                        {editingAdmin ? 'Edit User' : 'Create User'}
+                      </h3>
+                      <p className="text-xs text-gray-500">
+                        Users are assigned to the same landing page(s) as your account.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* Modal Body */}
+                <div className="bg-white px-6 py-5 space-y-6">
+                  {/* 2-Column Fields Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                    {/* Name */}
+                    <div>
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <User className="h-3.5 w-3.5 text-gray-500" />
+                        <span>Name</span>
+                      </label>
                       <input
                         type="text"
                         {...register('name', { required: 'Name is required' })}
-                        className={`input-field mt-1 ${errors.name ? 'border-red-500' : ''}`}
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
+                          errors.name ? 'border-red-500' : 'border-gray-200'
+                        }`}
                         placeholder="Enter full name"
                       />
                       {errors.name && (
-                        <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>
+                        <p className="mt-1 text-xs text-red-600">{errors.name.message}</p>
                       )}
                     </div>
 
+                    {/* Email */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">Email</label>
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <Mail className="h-3.5 w-3.5 text-gray-500" />
+                        <span>Email</span>
+                      </label>
                       <input
                         type="email"
                         {...register('email', {
@@ -886,108 +1099,137 @@ const SubAdminSubAdmins = () => {
                             message: 'Invalid email address',
                           },
                         })}
-                        className={`input-field mt-1 ${errors.email ? 'border-red-500' : ''}`}
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
+                          errors.email ? 'border-red-500' : 'border-gray-200'
+                        }`}
                         placeholder="Enter email address"
                       />
                       {errors.email && (
-                        <p className="mt-1 text-sm text-red-600">{errors.email.message}</p>
+                        <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>
                       )}
                     </div>
 
+                    {/* Company Name */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">
-                        Company name
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <Building2 className="h-3.5 w-3.5 text-gray-500" />
+                        <span>Company Name</span>
                       </label>
                       <input
                         type="text"
                         {...register('companyName', { required: 'Company name is required' })}
-                        className={`input-field mt-1 ${errors.companyName ? 'border-red-500' : ''}`}
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
+                          errors.companyName ? 'border-red-500' : 'border-gray-200'
+                        }`}
                         placeholder="Enter company name"
                       />
                       {errors.companyName && (
-                        <p className="mt-1 text-sm text-red-600">
+                        <p className="mt-1 text-xs text-red-600">
                           {errors.companyName.message}
                         </p>
                       )}
                     </div>
 
+                    {/* Phone */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">Phone</label>
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <Phone className="h-3.5 w-3.5 text-gray-500" />
+                        <span>Phone</span>
+                      </label>
                       <input
                         type="tel"
                         {...register('phone')}
-                        className="input-field mt-1"
+                        className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         placeholder="Enter phone number (optional)"
                       />
                     </div>
 
+                    {/* Password */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">
-                        {editingAdmin ? 'New password (optional)' : 'Password'}
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <Lock className="h-3.5 w-3.5 text-gray-500" />
+                        <span>{editingAdmin ? 'New Password (optional)' : 'Password'}</span>
                       </label>
-                      <input
-                        type="password"
-                        {...register('password', {
-                          validate: (v) => {
-                            if (editingAdmin && (!v || v.trim() === '')) return true;
-                            if (!editingAdmin && (!v || v.trim() === '')) {
-                              return 'Password is required';
-                            }
-                            if (v.length < 6) return 'Password must be at least 6 characters';
-                            return true;
-                          },
-                        })}
-                        className={`input-field mt-1 ${errors.password ? 'border-red-500' : ''}`}
-                        placeholder={
-                          editingAdmin
-                            ? 'Leave blank to keep current password'
-                            : 'Enter password'
-                        }
-                      />
+                      <div className="relative">
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          {...register('password', {
+                            validate: (v) => {
+                              if (editingAdmin && (!v || v.trim() === '')) return true;
+                              if (!editingAdmin && (!v || v.trim() === '')) {
+                                return 'Password is required';
+                              }
+                              if (v.length < 6) return 'Password must be at least 6 characters';
+                              return true;
+                            },
+                          })}
+                          className={`w-full rounded-xl border px-3.5 py-2.5 pr-10 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
+                            errors.password ? 'border-red-500' : 'border-gray-200'
+                          }`}
+                          placeholder={
+                            editingAdmin
+                              ? 'Leave blank to keep current password'
+                              : 'Enter password'
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600"
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
                       {errors.password && (
-                        <p className="mt-1 text-sm text-red-600">{errors.password.message}</p>
+                        <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
                       )}
                     </div>
 
+                    {/* Status */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Module access
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <Activity className="h-3.5 w-3.5 text-gray-500" />
+                        <span>Status</span>
                       </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {assignablePermissions.map((permission) => (
-                          <label
-                            key={permission.key}
-                            className="flex items-center gap-2 text-sm text-gray-700"
-                          >
-                            <input
-                              type="checkbox"
-                              value={permission.key}
-                              {...register('permissions')}
-                              className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                            />
-                            {permission.label}
-                          </label>
-                        ))}
+                      <div className="relative">
+                        <select
+                          {...register('status')}
+                          defaultValue="approved"
+                          className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 pr-9 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        >
+                          <option value="pending">Pending</option>
+                          <option value="approved">Approved</option>
+                          <option value="rejected">Rejected</option>
+                        </select>
+                        <ChevronDown className="h-4 w-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
-                      {assignablePermissions.length === 0 && (
-                        <p className="text-sm text-gray-500">
-                          No module permissions available to assign.
-                        </p>
-                      )}
                     </div>
                   </div>
+
+                  {/* Module Permissions Section */}
+                  <ModulePermissionsGrid
+                    permissionsList={assignablePermissions}
+                    selectedPermissions={selectedPermissions}
+                    register={register}
+                    subtitle="Select the modules this user can access"
+                  />
                 </div>
 
-                <div className="bg-gray-50 px-5 py-3.5 sm:px-6 flex flex-row-reverse gap-2 border-t border-gray-100">
-                  <button type="submit" className="btn-primary sm:w-auto">
-                    {editingAdmin ? 'Update' : 'Create'}
-                  </button>
+                {/* Modal Footer */}
+                <div className="bg-gray-50/70 px-6 py-4 flex justify-end gap-3 border-t border-gray-100">
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="btn-secondary sm:mt-0 sm:w-auto"
+                    className="rounded-xl bg-gray-200/80 hover:bg-gray-300/80 px-5 py-2.5 text-sm font-semibold text-gray-800 transition-colors"
                   >
                     Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-blue-600 hover:bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors"
+                  >
+                    {editingAdmin ? 'Update' : 'Create'}
                   </button>
                 </div>
               </form>

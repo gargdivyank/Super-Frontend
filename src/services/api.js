@@ -2,8 +2,8 @@ import axios from 'axios';
 
 // Create axios instance with base configuration
 const api = axios.create({
-  // baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
-  baseURL: import.meta.env.VITE_API_URL || 'https://super-backend-eosin.vercel.app/api',
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  // baseURL: import.meta.env.VITE_API_URL || 'https://super-backend-eosin.vercel.app/api',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -27,7 +27,12 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const requestUrl = error.config?.url || '';
+    const isCredentialVerification = ['/auth/login', '/auth/updatepassword', '/auth/updateemail'].some(
+      (path) => requestUrl.includes(path)
+    );
+
+    if (error.response?.status === 401 && !isCredentialVerification) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       window.location.href = '/login';
@@ -42,6 +47,8 @@ export const authAPI = {
   register: (userData) => api.post('/auth/register', userData),
   getProfile: () => api.get('/auth/me'),
   updateProfile: (userData) => api.put('/auth/updatedetails', userData),
+  updateEmail: (data) => api.put('/auth/updateemail', data),
+  updatePassword: (data) => api.put('/auth/updatepassword', data),
 };
 
 // Super Admin API endpoints
@@ -87,6 +94,12 @@ export const superAdminAPI = {
 
   // Analytics (leads by landing page)
   getAnalytics: (params = {}) => api.get('/super-admin/analytics', { params }),
+
+  // Super Admins (co-existing accounts, status & deletion)
+  getSuperAdmins: () => api.get('/super-admin/super-admins'),
+  createSuperAdmin: (data) => api.post('/super-admin/super-admins', data),
+  updateSuperAdminStatus: (id, status) => api.put(`/super-admin/super-admins/${id}/status`, { status }),
+  deleteSuperAdmin: (id) => api.delete(`/super-admin/super-admins/${id}`),
 };
 
 // Sub Admin API endpoints

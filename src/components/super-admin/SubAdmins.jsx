@@ -24,21 +24,32 @@ import {
   X,
   Check,
   Shield,
+  UserPlus,
+  User,
+  Lock,
+  Eye,
+  EyeOff,
+  Activity,
+  LayoutGrid,
+  BarChart3,
+  Settings,
+  Edit,
 } from 'lucide-react';
 import { superAdminAPI } from '../../services/api';
 import toast from 'react-hot-toast';
 import { PERMISSIONS } from '../../constants/permissions';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import ModulePermissionsGrid from '../shared/ModulePermissionsGrid';
 
 const ASSIGNABLE_PERMISSIONS = [
-  { key: PERMISSIONS.DASHBOARD_VIEW, label: 'Dashboard' },
-  { key: PERMISSIONS.LEADS_VIEW, label: 'Leads (View)' },
-  { key: PERMISSIONS.LEADS_EDIT, label: 'Leads (Edit)' },
-  { key: PERMISSIONS.ANALYTICS_VIEW, label: 'Analytics' },
-  { key: PERMISSIONS.SUB_ADMINS_VIEW, label: 'Sub admins (View)' },
-  { key: PERMISSIONS.SUB_ADMINS_MANAGE, label: 'Sub admins (Manage)' },
-  { key: PERMISSIONS.PROFILE_VIEW, label: 'Profile (View)' },
-  { key: PERMISSIONS.PROFILE_EDIT, label: 'Profile (Edit)' },
+  { key: PERMISSIONS.DASHBOARD_VIEW, label: 'Dashboard', Icon: LayoutGrid },
+  { key: PERMISSIONS.LEADS_VIEW, label: 'Leads (View)', Icon: Users },
+  { key: PERMISSIONS.LEADS_EDIT, label: 'Leads (Edit)', Icon: Pencil },
+  { key: PERMISSIONS.ANALYTICS_VIEW, label: 'Analytics', Icon: BarChart3 },
+  { key: PERMISSIONS.SUB_ADMINS_VIEW, label: 'Sub admins (View)', Icon: Users },
+  { key: PERMISSIONS.SUB_ADMINS_MANAGE, label: 'Sub admins (Manage)', Icon: Settings },
+  { key: PERMISSIONS.PROFILE_VIEW, label: 'Profile (View)', Icon: User },
+  { key: PERMISSIONS.PROFILE_EDIT, label: 'Profile (Edit)', Icon: Edit },
 ];
 
 const DEFAULT_CREATE_PERMISSIONS = ASSIGNABLE_PERMISSIONS.map((p) => p.key);
@@ -89,6 +100,7 @@ const SubAdmins = () => {
   const [isFetching, setIsFetching] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingAdmin, setEditingAdmin] = useState(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Filters & pagination
   const [searchTerm, setSearchTerm] = useState('');
@@ -119,8 +131,10 @@ const SubAdmins = () => {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors },
   } = useForm();
+  const selectedPermissions = watch('permissions') || [];
 
   // Fetch active landing pages once on mount for filter & modal dropdowns
   useEffect(() => {
@@ -415,6 +429,7 @@ const SubAdmins = () => {
 
   const openCreateModal = () => {
     setEditingAdmin(null);
+    setShowPassword(false);
     reset({
       name: '',
       email: '',
@@ -431,6 +446,7 @@ const SubAdmins = () => {
   const closeModal = () => {
     setShowModal(false);
     setEditingAdmin(null);
+    setShowPassword(false);
     reset();
   };
 
@@ -1100,38 +1116,56 @@ const SubAdmins = () => {
               onClick={closeModal}
             ></div>
 
-            <div className="relative inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl border border-slate-200/80 transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+            <div className="relative inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl border border-slate-200/80 transform transition-all sm:my-8 sm:align-middle sm:max-w-3xl sm:w-full">
               <form onSubmit={handleSubmit(onSubmit)}>
-                <div className="bg-white px-5 pt-5 pb-4 sm:p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-semibold text-gray-900">
+                {/* Modal Header */}
+                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+                      <UserPlus className="h-4 w-4" />
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900">
                       {editingAdmin ? 'Edit Sub Admin' : 'Create Sub Admin'}
                     </h3>
-                    <button
-                      type="button"
-                      onClick={closeModal}
-                      className="text-gray-400 hover:text-gray-600"
-                    >
-                      <X className="h-5 w-5" />
-                    </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
 
-                  <div className="space-y-4">
+                {/* Modal Body */}
+                <div className="bg-white px-6 py-5 space-y-6">
+                  {/* 2-Column Fields Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                    {/* Name */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">Name</label>
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <User className="h-3.5 w-3.5 text-gray-500" />
+                        <span>Name</span>
+                      </label>
                       <input
                         type="text"
                         {...register('name', { required: 'Name is required' })}
-                        className={`input-field mt-1 ${errors.name ? 'border-red-500' : ''}`}
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
+                          errors.name ? 'border-red-500' : 'border-gray-200'
+                        }`}
                         placeholder="Enter full name"
                       />
                       {errors.name && (
-                        <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>
+                        <p className="mt-1 text-xs text-red-600">{errors.name.message}</p>
                       )}
                     </div>
 
+                    {/* Email */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">Email</label>
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <Mail className="h-3.5 w-3.5 text-gray-500" />
+                        <span>Email</span>
+                      </label>
                       <input
                         type="email"
                         {...register('email', {
@@ -1142,135 +1176,155 @@ const SubAdmins = () => {
                           },
                         })}
                         disabled={Boolean(editingAdmin)}
-                        className={`input-field mt-1 ${
-                          editingAdmin ? 'bg-gray-50 text-gray-500 cursor-not-allowed' : ''
-                        } ${errors.email ? 'border-red-500' : ''}`}
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
+                          editingAdmin
+                            ? 'bg-gray-50 text-gray-500 cursor-not-allowed border-gray-200'
+                            : errors.email
+                            ? 'border-red-500'
+                            : 'border-gray-200'
+                        }`}
                         placeholder="Enter email address"
                       />
                       {errors.email && (
-                        <p className="mt-1 text-sm text-red-600">{errors.email.message}</p>
+                        <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>
                       )}
                     </div>
 
+                    {/* Company Name */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">
-                        Company Name
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <Building2 className="h-3.5 w-3.5 text-gray-500" />
+                        <span>Company Name</span>
                       </label>
                       <input
                         type="text"
                         {...register('companyName', { required: 'Company name is required' })}
-                        className={`input-field mt-1 ${errors.companyName ? 'border-red-500' : ''}`}
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
+                          errors.companyName ? 'border-red-500' : 'border-gray-200'
+                        }`}
                         placeholder="Enter company name"
                       />
                       {errors.companyName && (
-                        <p className="mt-1 text-sm text-red-600">
-                          {errors.companyName.message}
-                        </p>
+                        <p className="mt-1 text-xs text-red-600">{errors.companyName.message}</p>
                       )}
                     </div>
 
+                    {/* Phone */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">Phone</label>
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <Phone className="h-3.5 w-3.5 text-gray-500" />
+                        <span>Phone</span>
+                      </label>
                       <input
                         type="tel"
                         {...register('phone')}
-                        className="input-field mt-1"
+                        className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         placeholder="Enter phone number (optional)"
                       />
                     </div>
 
+                    {/* Password (create only) */}
                     {!editingAdmin && (
                       <div>
-                        <label className="block text-sm font-medium text-gray-700">
-                          Password
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                          <Lock className="h-3.5 w-3.5 text-gray-500" />
+                          <span>Password</span>
                         </label>
-                        <input
-                          type="password"
-                          {...register('password', {
-                            required: 'Password is required',
-                            minLength: {
-                              value: 6,
-                              message: 'Password must be at least 6 characters',
-                            },
-                          })}
-                          className={`input-field mt-1 ${errors.password ? 'border-red-500' : ''}`}
-                          placeholder="Enter password"
-                        />
+                        <div className="relative">
+                          <input
+                            type={showPassword ? 'text' : 'password'}
+                            {...register('password', {
+                              required: 'Password is required',
+                              minLength: {
+                                value: 6,
+                                message: 'Password must be at least 6 characters',
+                              },
+                            })}
+                            className={`w-full rounded-xl border px-3.5 py-2.5 pr-10 text-sm text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 ${
+                              errors.password ? 'border-red-500' : 'border-gray-200'
+                            }`}
+                            placeholder="Enter password"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600"
+                          >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
                         {errors.password && (
-                          <p className="mt-1 text-sm text-red-600">
-                            {errors.password.message}
-                          </p>
+                          <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
                         )}
                       </div>
                     )}
 
+                    {/* Landing Page */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">
-                        Landing Page
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <Layers className="h-3.5 w-3.5 text-gray-500" />
+                        <span>Landing Page</span>
                       </label>
-                      <select
-                        {...register('landingPageId')}
-                        className="input-field mt-1"
-                      >
-                        <option value="">Select landing page</option>
-                        {landingPages.map((lp) => (
-                          <option key={getId(lp)} value={getId(lp)}>
-                            {lp.name}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="relative">
+                        <select
+                          {...register('landingPageId')}
+                          className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 pr-9 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        >
+                          <option value="">Select landing page</option>
+                          {landingPages.map((lp) => (
+                            <option key={getId(lp)} value={getId(lp)}>
+                              {lp.name}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="h-4 w-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
                     </div>
 
+                    {/* Status */}
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">Status</label>
-                      <select
-                        {...register('status')}
-                        className="input-field mt-1"
-                        defaultValue="approved"
-                      >
-                        <option value="pending">Pending</option>
-                        <option value="approved">Approved</option>
-                        <option value="rejected">Rejected</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Module Permissions
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1.5">
+                        <Activity className="h-3.5 w-3.5 text-gray-500" />
+                        <span>Status</span>
                       </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {ASSIGNABLE_PERMISSIONS.map((permission) => (
-                          <label
-                            key={permission.key}
-                            className="flex items-center gap-2 text-sm text-gray-700"
-                          >
-                            <input
-                              type="checkbox"
-                              value={permission.key}
-                              {...register('permissions')}
-                              className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                            />
-                            {permission.label}
-                          </label>
-                        ))}
+                      <div className="relative">
+                        <select
+                          {...register('status')}
+                          defaultValue="approved"
+                          className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 pr-9 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        >
+                          <option value="pending">Pending</option>
+                          <option value="approved">Approved</option>
+                          <option value="rejected">Rejected</option>
+                        </select>
+                        <ChevronDown className="h-4 w-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                   </div>
+
+                  {/* Module Permissions Section */}
+                  <ModulePermissionsGrid
+                    permissionsList={ASSIGNABLE_PERMISSIONS}
+                    selectedPermissions={selectedPermissions}
+                    register={register}
+                  />
                 </div>
 
-                <div className="bg-gray-50 px-5 py-3.5 sm:px-6 flex flex-row-reverse gap-2 border-t border-gray-100">
-                  <button
-                    type="submit"
-                    className="btn-primary sm:w-auto"
-                  >
-                    {editingAdmin ? 'Update' : 'Create'}
-                  </button>
+                {/* Modal Footer */}
+                <div className="bg-gray-50/70 px-6 py-4 flex justify-end gap-3 border-t border-gray-100">
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="btn-secondary sm:mt-0 sm:w-auto"
+                    className="rounded-xl bg-gray-200/80 hover:bg-gray-300/80 px-5 py-2.5 text-sm font-semibold text-gray-800 transition-colors"
                   >
                     Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-blue-600 hover:bg-blue-700 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors"
+                  >
+                    {editingAdmin ? 'Update' : 'Create'}
                   </button>
                 </div>
               </form>

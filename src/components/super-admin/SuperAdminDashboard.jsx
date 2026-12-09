@@ -11,13 +11,15 @@ import {
   X,
   LineChart,
   Crown,
-  ChevronDown
+  ChevronDown,
+  Shield
 } from 'lucide-react';
 import LandingPages from './LandingPages';
 import SubAdmins from './SubAdmins';
 import AllLeads from './AllLeads';
 import DashboardStats from './DashboardStats';
 import Analytics from './Analytics';
+import SuperAdminProfile from './SuperAdminProfile';
 import { hasPermission, PERMISSIONS } from '../../constants/permissions';
 
 const SuperAdminDashboard = () => {
@@ -37,6 +39,7 @@ const SuperAdminDashboard = () => {
     { name: 'Sub Admins', href: '/super-admin/sub-admins', icon: Users, component: SubAdmins, permission: PERMISSIONS.SUB_ADMINS_VIEW },
     { name: 'All Leads', href: '/super-admin/leads', icon: FileText, component: AllLeads, permission: PERMISSIONS.LEADS_VIEW },
     { name: 'Analytics', href: '/super-admin/analytics', icon: LineChart, component: Analytics, permission: PERMISSIONS.ANALYTICS_VIEW },
+    { name: 'Account & Security', href: '/super-admin/profile', icon: Shield, component: SuperAdminProfile, permission: PERMISSIONS.PROFILE_VIEW },
   ];
 
   const allowedNavigation = navigation.filter((item) => hasPermission(user, item.permission));
@@ -202,16 +205,21 @@ const SuperAdminDashboard = () => {
           <div className="flex flex-1 gap-x-4 self-stretch lg:gap-x-6 justify-between items-center">
             <div className="flex flex-1"></div>
 
-            {/* User Info Section */}
-            <div className="flex items-center gap-x-4 lg:gap-x-6 font-sans">
-              <div className="hidden lg:block lg:h-6 lg:w-px lg:bg-gray-200" />
-              <div className="flex items-center gap-x-3 bg-gray-50 border border-gray-100 hover:bg-gray-100/80 px-3.5 py-1.5 rounded-full cursor-pointer transition-all duration-200">
-                <div className="h-6 w-6 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xs font-semibold shadow-sm">
-                  {user?.name?.charAt(0)?.toUpperCase()}
-                </div>
-                <span className="text-sm font-semibold text-gray-700">Welcome, {user?.name}</span>
+              {/* User Info Section */}
+              <div className="flex items-center gap-x-4 lg:gap-x-6 font-sans">
+                <div className="hidden lg:block lg:h-6 lg:w-px lg:bg-gray-200" />
+                <button
+                  type="button"
+                  onClick={() => navigate('/super-admin/profile')}
+                  title="Account & Security"
+                  className="flex items-center gap-x-3 bg-gray-50 border border-gray-100 hover:bg-gray-100/80 px-3.5 py-1.5 rounded-full cursor-pointer transition-all duration-200"
+                >
+                  <div className="h-6 w-6 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xs font-semibold shadow-sm">
+                    {user?.name?.charAt(0)?.toUpperCase()}
+                  </div>
+                  <span className="text-sm font-semibold text-gray-700">Welcome, {user?.name}</span>
+                </button>
               </div>
-            </div>
           </div>
         </div>
 
@@ -238,6 +246,10 @@ const SuperAdminDashboard = () => {
               <Route
                 path="/analytics"
                 element={hasPermission(user, PERMISSIONS.ANALYTICS_VIEW) ? <Analytics /> : <Navigate to={firstAllowedPath} replace />}
+              />
+              <Route
+                path="/profile"
+                element={hasPermission(user, PERMISSIONS.PROFILE_VIEW) ? <SuperAdminProfile /> : <Navigate to={firstAllowedPath} replace />}
               />
             </Routes>
           </div>
