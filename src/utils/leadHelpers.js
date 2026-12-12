@@ -143,3 +143,11 @@ export const computeUpdatedSummary = (prevSummary, previousStatus, nextStatus) =
 
   return next;
 };
+
+export const formatLeadFullName = (lead) =>
+  [lead?.firstName, lead?.lastName]
+    .map((part) => (typeof part === 'string' ? part.trim() : ''))
+    .filter(Boolean)
+    .join(' ') ||
+  lead?.email ||
+  'Unknown';

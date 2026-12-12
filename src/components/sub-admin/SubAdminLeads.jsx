@@ -24,6 +24,7 @@ import {
   LEAD_AVATAR_TONES,
   exportLeadsToCsv,
   computeUpdatedSummary,
+  formatLeadFullName,
 } from '../../utils/leadHelpers';
 import {
   LeadKpiCards,
@@ -612,6 +613,7 @@ const SubAdminLeads = () => {
                 const isExpanded = expandedLeads.has(leadKey);
                 const isSelected = selectedLeads.has(leadKey);
                 const avatarTone = LEAD_AVATAR_TONES[index % LEAD_AVATAR_TONES.length];
+                const fullName = formatLeadFullName(lead);
 
                 return (
                   <React.Fragment key={leadKey}>
@@ -623,7 +625,7 @@ const SubAdminLeads = () => {
                       <td className="pl-5 pr-2 py-4 whitespace-nowrap">
                         <input
                           type="checkbox"
-                          aria-label={`Select ${lead.firstName} ${lead.lastName}`}
+                          aria-label={`Select ${fullName}`}
                           checked={isSelected}
                           onChange={() => toggleSelectLead(leadKey)}
                           className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
@@ -646,7 +648,7 @@ const SubAdminLeads = () => {
                           <div
                             className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold mr-3 shrink-0 ${avatarTone}`}
                           >
-                            {(lead.firstName || lead.lastName || '?').charAt(0).toUpperCase()}
+                            {(lead.firstName || lead.lastName || lead.email || '?').charAt(0).toUpperCase()}
                           </div>
                           <div>
                             <button
@@ -654,7 +656,7 @@ const SubAdminLeads = () => {
                               onClick={() => toggleLeadExpansion(leadKey)}
                               className="text-sm font-semibold text-gray-900 hover:text-blue-600 text-left"
                             >
-                              {lead.firstName} {lead.lastName}
+                              {fullName}
                             </button>
                             {lead.company && (
                               <div className="text-xs text-gray-500">{lead.company}</div>
@@ -687,7 +689,7 @@ const SubAdminLeads = () => {
                           type="button"
                           data-lead-action-menu="true"
                           onClick={(e) => handleOpenRowMenu(e, lead)}
-                          aria-label={`Actions for ${lead.firstName} ${lead.lastName}`}
+                          aria-label={`Actions for ${fullName}`}
                           className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
                         >
                           <MoreHorizontal className="h-4 w-4" />

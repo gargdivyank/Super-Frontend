@@ -28,9 +28,13 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const requestUrl = error.config?.url || '';
-    const isCredentialVerification = ['/auth/login', '/auth/updatepassword', '/auth/updateemail'].some(
-      (path) => requestUrl.includes(path)
-    );
+    const isCredentialVerification = [
+      '/auth/login',
+      '/auth/updatepassword',
+      '/auth/updateemail',
+      '/auth/forgot-password',
+      '/auth/reset-password',
+    ].some((path) => requestUrl.includes(path));
 
     if (error.response?.status === 401 && !isCredentialVerification) {
       localStorage.removeItem('token');
@@ -49,6 +53,11 @@ export const authAPI = {
   updateProfile: (userData) => api.put('/auth/updatedetails', userData),
   updateEmail: (data) => api.put('/auth/updateemail', data),
   updatePassword: (data) => api.put('/auth/updatepassword', data),
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  validateResetToken: (token) =>
+    api.get('/auth/reset-password/validate', { params: { token } }),
+  resetPassword: (token, newPassword) =>
+    api.post('/auth/reset-password', { token, newPassword }),
 };
 
 // Super Admin API endpoints
