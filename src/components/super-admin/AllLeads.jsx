@@ -743,9 +743,17 @@ const AllLeads = () => {
                         </div>
                       </td>
                       <td className="px-4 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">{lead.email}</div>
-                        {lead.phone && (
-                          <div className="text-xs text-gray-500 mt-0.5">{lead.phone}</div>
+                        {lead.email ? (
+                          <>
+                            <div className="text-sm text-gray-900">{lead.email}</div>
+                            {lead.phone && (
+                              <div className="text-xs text-gray-500 mt-0.5">{lead.phone}</div>
+                            )}
+                          </>
+                        ) : lead.phone ? (
+                          <div className="text-sm text-gray-900">{lead.phone}</div>
+                        ) : (
+                          <span className="text-xs text-gray-400 italic">No contact info</span>
                         )}
                       </td>
                       <td className="px-4 py-4 whitespace-nowrap">
